@@ -289,6 +289,7 @@ details summary { cursor: pointer; font-weight: 600; font-family: var(--font-hea
         <p class="sub" style="margin-bottom:14px">Diese Angaben sehen deine Kunden auf der Rechnung.</p>
         <div class="grid2">
           <div class="field" style="grid-column:1/-1"><label for="s-announce">Mitteilung an alle Kunden (erscheint oben in der App, leer lassen = keine)</label><textarea id="s-announce" rows="3" maxlength="500" style="font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%"></textarea></div>
+          <div class="field" style="grid-column:1/-1"><label for="s-pickupaddr">Abholadresse (wo die Kunden die Ware abholen, kann anders sein als das Büro)</label><input id="s-pickupaddr" maxlength="200"></div>
           <div class="field" style="grid-column:1/-1"><label for="s-pickup">Abholung: Zeiten oder Hinweis (optional, z. B. „Mo bis Fr 9 bis 17 Uhr“)</label><input id="s-pickup" maxlength="200"></div>
           <div class="field"><label for="s-name">Firmenname</label><input id="s-name"></div>
           <div class="field"><label for="s-addr">Adresse</label><input id="s-addr"></div>
@@ -316,8 +317,8 @@ details summary { cursor: pointer; font-weight: 600; font-family: var(--font-hea
 
   var APP_VERSION = "2026-12-06-5";
   var CHANGES = ["Bestellungen können storniert werden.", "Nachrichten an den Verkäufer und Antworten.", "Anzeige, wie viele Stück verfügbar sind.", "Die App aktualisiert sich jetzt selbst.", "Mehrere Produkte mit Foto, Preis und Bestand.", "Eine Bestellung kann mehrere Produkte enthalten.", "Haltbarkeit steht bei jedem Produkt.", "Nur Selbstabholung, keine Lieferung."];
-  var DEFAULTS = { announce: "", pickup: "", name: "ET DÜNYAM", addr: "Dammhauser Straße 97b, 21614 Buxtehude", tax: "Steuernummer folgt", holder: "ET DÜNYAM", iban: "DE00 0000 0000 0000 0000 00", bic: "XXXXXXXX", vat: "7", days: "14", price: "13" };
-  var FIELDS = { announce: "s-announce", pickup: "s-pickup", name: "s-name", addr: "s-addr", tax: "s-tax", holder: "s-holder", iban: "s-iban", bic: "s-bic", vat: "s-vat", days: "s-days" };
+  var DEFAULTS = { announce: "", pickup: "", pickupaddr: "", name: "ET DÜNYAM", addr: "Dammhauser Straße 97b, 21614 Buxtehude", tax: "Steuernummer folgt", holder: "ET DÜNYAM", iban: "DE00 0000 0000 0000 0000 00", bic: "XXXXXXXX", vat: "7", days: "14", price: "13" };
+  var FIELDS = { announce: "s-announce", pickup: "s-pickup", pickupaddr: "s-pickupaddr", name: "s-name", addr: "s-addr", tax: "s-tax", holder: "s-holder", iban: "s-iban", bic: "s-bic", vat: "s-vat", days: "s-days" };
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function eur(n) { return Number(n).toLocaleString("de-DE", { style: "currency", currency: "EUR" }); }
@@ -343,6 +344,7 @@ details summary { cursor: pointer; font-weight: 600; font-family: var(--font-hea
   function itemsOf(o) { return o.order_items && o.order_items.length ? o.order_items : [{ name: "Sosis (Rinderwurst, 1 kg Packung)", qty: o.qty, price: o.price }]; }
   function totalOf(o) { return itemsOf(o).reduce(function (s, i) { return s + i.qty * i.price; }, 0); }
   function piecesOf(o) { return itemsOf(o).reduce(function (s, i) { return s + i.qty; }, 0); }
+  function pickupText() { return "Nur Selbstabholung, keine Lieferung. " + (settings.pickupaddr ? "Abholung: " + settings.pickupaddr : "Die Abholadresse teilen wir dir mit.") + (settings.pickup ? ". " + settings.pickup : ""); }
   function bbDays(p) { if (!p.best_before) return null; return Math.round((Date.parse(p.best_before) - Date.parse(dateIso(Date.now()))) / 86400000); }
   function bbText(p) { var d = bbDays(p); if (d === null) return ""; var dt = dateDe(p.best_before + "T12:00:00"); return d < 0 ? "Abgelaufen am " + dt : "Mindestens haltbar bis " + dt + " (noch " + d + (d === 1 ? " Tag" : " Tage") + ")"; }
   function unavailable(p) { var d = bbDays(p); return p.stock < 1 || (d !== null && d < 0); }
@@ -504,7 +506,7 @@ details summary { cursor: pointer; font-weight: 600; font-family: var(--font-hea
   }
   function renderProducts() {
     var list = products.filter(function (p) { return p.active; }), any = list.some(function (p) { return !unavailable(p); });
-    $("pickup-note").textContent = "Nur Selbstabholung, keine Lieferung. Abholung: " + settings.addr + (settings.pickup ? ". " + settings.pickup : "");
+    $("pickup-note").textContent = pickupText();
     $("soldout").hidden = list.length === 0 ? false : any; $("order-box").hidden = !any;
     if (!list.length) { $("soldout").innerHTML = "<strong>Aktuell keine Produkte verfügbar</strong>"; }
     else if (!any) { $("soldout").innerHTML = "<strong>Aktuell ausverkauft</strong><br>Bitte versuche es später noch einmal oder schreib uns unter „Nachrichten“."; }
@@ -568,7 +570,7 @@ details summary { cursor: pointer; font-weight: 600; font-family: var(--font-hea
       '<div class="inv-meta"><strong>' + esc(o.invoice_no) + "</strong><br>Datum: " + dateDe(o.created_at) + "<br>Fällig: " + dateDe(due) + "</div></div>" +
       '<h3>Rechnung an</h3><p style="margin:4px 0 16px">' + esc(c.company || c.name) + (c.company && c.name ? "<br>" + esc(c.name) : "") + (c.address ? "<br>" + esc(c.address) : "") + "</p>" +
       '<div class="tbl-wrap"><table><thead><tr><th>Pos.</th><th>Bezeichnung</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">Betrag</th></tr></thead><tbody>' + itemsOf(o).map(function (it, ix) { return "<tr><td>" + (ix + 1) + "</td><td>" + esc(it.name) + '</td><td class="num">' + it.qty + ' Stück</td><td class="num">' + eur(it.price) + '</td><td class="num">' + eur(it.qty * it.price) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
-      '<p class="sub" style="margin:10px 0 0">Selbstabholung, keine Lieferung. Abholung: ' + esc(settings.addr) + (settings.pickup ? ". " + esc(settings.pickup) : "") + '</p><div class="sums"><div><span>Nettobetrag</span><span>' + eur(net) + "</span></div><div><span>MwSt. " + String(r).replace(".", ",") + " %</span><span>" + eur(vat) + '</span></div><div class="big"><span>Zu zahlen</span><span>' + eur(gross) + "</span></div></div>" +
+      '<p class="sub" style="margin:10px 0 0">' + esc(pickupText()) + '</p><div class="sums"><div><span>Nettobetrag</span><span>' + eur(net) + "</span></div><div><span>MwSt. " + String(r).replace(".", ",") + " %</span><span>" + eur(vat) + '</span></div><div class="big"><span>Zu zahlen</span><span>' + eur(gross) + "</span></div></div>" +
       (o.cancelled ? '<div class="pay"><strong>Diese Bestellung wurde storniert. Es ist nichts zu bezahlen.</strong></div>' : '<div class="pay"><strong>' + (o.paid ? "Bezahlt, vielen Dank." : "Bitte überweisen Sie " + eur(gross) + " bis zum " + dateDe(due)) + "</strong><dl><dt>Kontoinhaber</dt><dd>" + esc(settings.holder) + "</dd><dt>IBAN</dt><dd>" + esc(settings.iban) + "</dd><dt>BIC</dt><dd>" + esc(settings.bic) + "</dd><dt>Verwendungszweck</dt><dd>" + esc(o.invoice_no) + "</dd></dl>" +
       '<div class="row-actions"><button class="ghost" id="copy-iban" type="button">IBAN kopieren</button><button class="ghost" id="copy-ref" type="button">Verwendungszweck kopieren</button></div></div>') +
       '<div class="row-actions actions"><button class="ghost" id="print" type="button">Rechnung drucken oder als PDF speichern</button>' + (!o.paid && !o.cancelled ? '<button class="ghost" id="storno" type="button">Bestellung stornieren</button>' : "") + "</div></div>";
