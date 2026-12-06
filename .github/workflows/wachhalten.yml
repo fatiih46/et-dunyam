@@ -1,0 +1,14 @@
+name: Datenbank wachhalten
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Datenbank anfragen
+        run: |
+          curl -fsS "https://svlnzsjwcxdamnyiohhw.supabase.co/rest/v1/legal?select=id&limit=1" \
+            -H "apikey: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN2bG56c2p3Y3hkYW1ueWlvaGh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MDUzMDYsImV4cCI6MjExMjA4MTMwNn0.Z4EXlT6cmBBVemyUS2qZ3WNa3z6eonxGjS0MZSLJ5CU" \
+            -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN2bG56c2p3Y3hkYW1ueWlvaGh3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1MDUzMDYsImV4cCI6MjExMjA4MTMwNn0.Z4EXlT6cmBBVemyUS2qZ3WNa3z6eonxGjS0MZSLJ5CU"
